@@ -1,86 +1,140 @@
-import { useState } from "react";
 import {
   Alert,
-  Badge,
   Box,
   CircularProgress,
+  Container,
   Divider,
   Pagination,
   Stack,
   Typography,
 } from "@mui/material";
-import NotificationsIcon from "@mui/icons-material/Notifications";
 
-import { NotificationCard } from "../components/NotificationCard";
-import { NotificationFilter } from "../components/NotificationFilter";
+import NotificationCard from "../components/NotificationCard";
+import NotificationFilter from "../components/NotificationFilter";
 import { useNotifications } from "../hooks/useNotifications";
+import { getPriorityNotifications } from "../utils/priority";
 
-export function NotificationsPage() {
-  const [filter, setFilter] = useState();
-  const [page, setPage] = useState("1");
+export default function NotificationsPage() {
+  const {
+    notifications,
+    totalPages,
+    loading,
+    error,
+    page,
+    setPage,
+    filter,
+    setFilter,
+  } = useNotifications();
 
-  const { notifications, totalPages, loading, error } = useNotifications();
+  // Step 1 - Remove duplicate notifications shown under "All Notifications"
+  const priorityNotifications = getPriorityNotifications(notifications);
 
-  const unreadCount = 2;
+  const remainingNotifications = notifications.filter(
+    (notification) =>
+      !priorityNotifications.some(
+        (priority) => priority.ID === notification.ID,
+      ),
+  );
 
-  const handleFilterChange = (newFilter) => {
-
+  const handleFilterChange = (value) => {
+    setFilter(value);
   };
 
-  const handlePageChange = (_, newPage) => {
-
+  const handlePageChange = (event, value) => {
+    setPage(value);
   };
+
+  // Step 6 - Better loading UI
+  if (loading) {
+    return (
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          mt: 5,
+        }}
+      >
+        <CircularProgress />
+        <Typography mt={2}>Loading Notifications...</Typography>
+      </Box>
+    );
+  }
+
+  if (error) {
+    return (
+      <Container sx={{ mt: 4 }}>
+        <Alert severity="error">{error}</Alert>
+      </Container>
+    );
+  }
 
   return (
-    <Box sx={{ maxWidth: 720, mx: "auto", px: 2, py: 4 }}>
-      <Stack direction="row" alignItems="center" spacing={1.5} mb={3}>
-        <Badge badgeContent={unreadCount} color="primary" max={99}>
-          <NotificationsIcon sx={{ fontSize: 28 }} />
-        </Badge>
-        <Typography variant="h5" fontWeight={700}>
-          Notifications
-        </Typography>
-      </Stack>
+    <Container maxWidth="md" sx={{ py: 4 }}>
+      {/* Step 2 - Better heading */}
+      <Typography variant="h4" align="center" gutterBottom>
+        Campus Notifications
+      </Typography>
 
-      <Divider sx={{ mb: 3 }} />
+      {/* Step 3 - Show total notification count */}
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        align="center"
+        sx={{ mb: 3 }}
+      >
+        Total Notifications : {notifications.length}
+      </Typography>
 
-      <Box sx={{ marginBottom: 3 }}>
-        <NotificationFilter value={filter} onChange={handleFilterChange} />
-      </Box>
+      <NotificationFilter value={filter} onChange={handleFilterChange} />
 
-      {true && (
-        <Box display="flex" justifyContent="center" py={6}>
-          <CircularProgress />
-        </Box>
-      )}
+      {/* Priority Notifications */}
+      <Typography variant="h5" sx={{ mt: 4, mb: 2 }}>
+        Priority Notifications
+      </Typography>
 
-      {!loading && error && (
-        <Alert severity="error">Failed to load notifications: {error}</Alert>
-      )}
-
-      {loading && !error && notifications.length == "0" && (
-        <Alert severity="info">Something message</Alert>
-      )}
-
-      {loading && !error && notifications.length > 0 && (
-        <Stack spacing={1.5}>
-          {notifications.map((n) => (
-            <></>
+      {priorityNotifications.length === 0 ? (
+        <Typography align="center">No Priority Notifications</Typography>
+      ) : (
+        <Stack spacing={2}>
+          {priorityNotifications.map((notification) => (
+            <NotificationCard
+              key={`priority-${notification.ID}`}
+              notification={notification}
+            />
           ))}
         </Stack>
       )}
 
-      {!loading && (
-        <Box display="flex" justifyContent="center" mt={4}>
-          <Pagination
-            count={totalPages}
-            page={page}
-            onChange={handlePageChange}
-            color="primary"
-            shape="rounded"
-          />
-        </Box>
+      <Divider sx={{ my: 4 }} />
+
+      {/* Step 1 - All Notifications now uses remainingNotifications (no duplicates) */}
+      <Typography variant="h5" sx={{ mb: 2 }}>
+        All Notifications
+      </Typography>
+
+      {remainingNotifications.length === 0 ? (
+        <Typography align="center">No Notifications Found</Typography>
+      ) : (
+        <Stack spacing={2}>
+          {remainingNotifications.map((notification) => (
+            <NotificationCard
+              key={notification.ID}
+              notification={notification}
+            />
+          ))}
+        </Stack>
       )}
-    </Box>
+
+      {/* Step 4 - Correct pagination count (total pages, not hardcoded 10) */}
+      <Box display="flex" justifyContent="center" mt={4}>
+        <Pagination
+          page={page}
+          count={totalPages}
+          color="primary"
+          onChange={handlePageChange}
+        />
+      </Box>
+    </Container>
   );
 }

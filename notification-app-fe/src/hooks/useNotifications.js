@@ -1,20 +1,57 @@
-import { useState, useEffect } from "react";
-import { fetchNotifications } from "../apis/notifications";
+import { useEffect, useState } from "react";
+import { fetchNotifications } from "../api/notifications";
 
 export function useNotifications() {
   const [notifications, setNotifications] = useState([]);
-  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState("");
+
+  async function loadNotifications() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const { notifications: data, total } = await fetchNotifications(
+        page,
+        10,
+        filter,
+      );
+
+      setNotifications(data);
+      setTotalPages(Math.ceil(total / 10) || 1);
+    } catch (err) {
+      console.error(err);
+      setError("Unable to fetch notifications.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Reset to page 1 when filter changes
+  useEffect(() => {
+    setPage(1);
+  }, [filter]);
 
   useEffect(() => {
-    const load = async () => {
-      const data = await fetchNotifications();
-      setNotifications(data.notifications ?? []);
-    };
+    loadNotifications();
+  }, [page, filter]);
 
-    load();
-  }, [notifications]);
+  return {
+    notifications,
+    totalPages,
+    loading,
+    error,
 
-  const totalPages = 0;
+    page,
+    setPage,
 
-  return { notifications, total, totalPages, loading: false, error: true };
+    filter,
+    setFilter,
+
+    refreshNotifications: loadNotifications,
+  };
 }
